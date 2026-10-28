@@ -1,0 +1,6 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# VS Code workspace settings (optional)
+.vscode/
