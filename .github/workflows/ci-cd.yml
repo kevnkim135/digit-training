@@ -43,6 +43,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Evaluate weights.json on the 10k MNIST test set
+        working-directory: mnist
         run: python src/evaluate_mnist.py 96.0
 
   extension:

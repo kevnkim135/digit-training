@@ -1,7 +1,7 @@
 """Evaluates the saved MNIST weights (weights.json) on the full 10k test set.
 
 Pure Python, read-only: it never retrains or overwrites weights.json.
-Run from the repository root:  python3 src/evaluate_mnist.py
+Run from the mnist/ folder:  python3 src/evaluate_mnist.py
 """
 
 import sys

@@ -16,9 +16,10 @@ This is a two-stage supervised deep learning and computer vision project:
 ## Repository Structure
 ```text
 .
-├── src/                         # Stage 1: pure-Python MNIST MLP, IDX loader, draw pad, evaluate_mnist.py
-├── data/                        # MNIST IDX files (tracked)
-├── weights.json                 # Stage 1 trained weights
+├── mnist/                       # Stage 1 (run its commands from inside mnist/)
+│   ├── src/                     # pure-Python MNIST MLP, IDX loader, draw pad, evaluate_mnist.py
+│   ├── data/                    # MNIST IDX files (tracked)
+│   └── weights.json             # trained weights
 ├── .github/workflows/ci-cd.yml  # CI (lint, tests, Stage 1 regression) + CD (extension zip / release)
 └── math-latex-recognizer/       # Stage 2
     ├── latex_recognizer/        # symbols.py (classes→LaTeX), preprocessing.py (shared train/serve), dataset.py, mlp.py
@@ -61,7 +62,7 @@ This is a two-stage supervised deep learning and computer vision project:
 ## Common Commands
 Run from `math-latex-recognizer/` unless noted (venv at repo root: `../.venv`, Python 3.11):
 - **Install:** `make install` (serving + tests) / `make install-train` (adds TensorFlow)
-- **Run MNIST MLP training (repo root):** `python3 src/main.py`; evaluate: `python3 src/evaluate_mnist.py`
+- **Run MNIST MLP training (from `mnist/`):** `python3 src/main.py`; evaluate: `python3 src/evaluate_mnist.py`
 - **Run HASYv2 CNN training:** `make train` (`python -m training.train_cnn`); baseline MLP: `make train-mlp`
 - **Start backend + web page:** `make serve` (`uvicorn app.main:app --host 127.0.0.1 --port 8000`)
 - **Tests / lint:** `make test lint`

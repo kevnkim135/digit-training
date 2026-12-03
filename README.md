@@ -82,6 +82,7 @@ cd math-latex-recognizer
 ## Stage 1 (MNIST, pure Python)
 
 ```bash
+cd mnist
 python3 src/main.py              # train (writes weights.json)
 python3 src/evaluate_mnist.py    # evaluate weights.json on the 10k test set
 python3 src/draw_pad.py          # local digit drawing pad
@@ -118,9 +119,10 @@ It assumes the repo is at `~/digit-training`. If it isn't, edit the two paths in
 
 ```text
 .
-├── src/                         Stage 1: pure-Python MNIST MLP (+ evaluate_mnist.py)
-├── data/                        MNIST IDX files
-├── weights.json                 Stage 1 trained weights
+├── mnist/                       Stage 1: hand-coded MNIST network
+│   ├── src/                     pure-Python MLP, IDX loader, draw pad, evaluate_mnist.py
+│   ├── data/                    MNIST IDX files
+│   └── weights.json             trained weights
 ├── .github/workflows/ci-cd.yml  CI/CD pipeline
 └── math-latex-recognizer/       Stage 2
     ├── latex_recognizer/        symbols, preprocessing, dataset/split, from-scratch MLP
