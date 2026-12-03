@@ -1,0 +1,404 @@
+{
+ "format": "hasy-cnn-js-v1",
+ "img_size": 32,
+ "version": "434b72e84b95",
+ "classes": [
+  {
+   "latex": "\\in",
+   "name": "element of",
+   "unicode": "∈"
+  },
+  {
+   "latex": "\\notin",
+   "name": "not an element of",
+   "unicode": "∉"
+  },
+  {
+   "latex": "\\ni",
+   "name": "contains as member",
+   "unicode": "∋"
+  },
+  {
+   "latex": "\\subset",
+   "name": "proper subset",
+   "unicode": "⊂"
+  },
+  {
+   "latex": "\\subseteq",
+   "name": "subset or equal",
+   "unicode": "⊆"
+  },
+  {
+   "latex": "\\supset",
+   "name": "proper superset",
+   "unicode": "⊃"
+  },
+  {
+   "latex": "\\supseteq",
+   "name": "superset or equal",
+   "unicode": "⊇"
+  },
+  {
+   "latex": "\\nsubseteq",
+   "name": "not a subset",
+   "unicode": "⊈"
+  },
+  {
+   "latex": "\\cup",
+   "name": "union",
+   "unicode": "∪"
+  },
+  {
+   "latex": "\\cap",
+   "name": "intersection",
+   "unicode": "∩"
+  },
+  {
+   "latex": "\\emptyset",
+   "name": "empty set",
+   "unicode": "∅"
+  },
+  {
+   "latex": "\\setminus",
+   "name": "set difference",
+   "unicode": "∖"
+  },
+  {
+   "latex": "\\times",
+   "name": "Cartesian product",
+   "unicode": "×"
+  },
+  {
+   "latex": "\\mathcal{P}",
+   "name": "power set",
+   "unicode": "𝒫"
+  },
+  {
+   "latex": "\\aleph",
+   "name": "aleph (cardinality)",
+   "unicode": "ℵ"
+  },
+  {
+   "latex": "\\{",
+   "name": "left brace",
+   "unicode": "{"
+  },
+  {
+   "latex": "\\}",
+   "name": "right brace",
+   "unicode": "}"
+  },
+  {
+   "latex": "\\mathbb{N}",
+   "name": "natural numbers",
+   "unicode": "ℕ"
+  },
+  {
+   "latex": "\\mathbb{Z}",
+   "name": "integers",
+   "unicode": "ℤ"
+  },
+  {
+   "latex": "\\mathbb{Q}",
+   "name": "rationals",
+   "unicode": "ℚ"
+  },
+  {
+   "latex": "\\mathbb{R}",
+   "name": "reals",
+   "unicode": "ℝ"
+  },
+  {
+   "latex": "\\mathbb{C}",
+   "name": "complex numbers",
+   "unicode": "ℂ"
+  },
+  {
+   "latex": "\\forall",
+   "name": "for all",
+   "unicode": "∀"
+  },
+  {
+   "latex": "\\exists",
+   "name": "there exists",
+   "unicode": "∃"
+  },
+  {
+   "latex": "\\nexists",
+   "name": "there does not exist",
+   "unicode": "∄"
+  },
+  {
+   "latex": "\\neg",
+   "name": "negation",
+   "unicode": "¬"
+  },
+  {
+   "latex": "\\wedge",
+   "name": "logical and",
+   "unicode": "∧"
+  },
+  {
+   "latex": "\\vee",
+   "name": "logical or",
+   "unicode": "∨"
+  },
+  {
+   "latex": "\\oplus",
+   "name": "exclusive or",
+   "unicode": "⊕"
+  },
+  {
+   "latex": "\\Rightarrow",
+   "name": "implies",
+   "unicode": "⇒"
+  },
+  {
+   "latex": "\\Leftrightarrow",
+   "name": "if and only if",
+   "unicode": "⇔"
+  },
+  {
+   "latex": "\\rightarrow",
+   "name": "maps to / tends to",
+   "unicode": "→"
+  },
+  {
+   "latex": "\\leftrightarrow",
+   "name": "bidirectional arrow",
+   "unicode": "↔"
+  },
+  {
+   "latex": "\\mapsto",
+   "name": "maps to (element)",
+   "unicode": "↦"
+  },
+  {
+   "latex": "\\top",
+   "name": "tautology / top",
+   "unicode": "⊤"
+  },
+  {
+   "latex": "\\bot",
+   "name": "contradiction / bottom",
+   "unicode": "⊥"
+  },
+  {
+   "latex": "\\vdash",
+   "name": "proves",
+   "unicode": "⊢"
+  },
+  {
+   "latex": "\\models",
+   "name": "models / entails",
+   "unicode": "⊨"
+  },
+  {
+   "latex": "\\therefore",
+   "name": "therefore",
+   "unicode": "∴"
+  },
+  {
+   "latex": "\\because",
+   "name": "because",
+   "unicode": "∵"
+  },
+  {
+   "latex": "\\leq",
+   "name": "less than or equal",
+   "unicode": "≤"
+  },
+  {
+   "latex": "\\geq",
+   "name": "greater than or equal",
+   "unicode": "≥"
+  },
+  {
+   "latex": "<",
+   "name": "less than",
+   "unicode": "<"
+  },
+  {
+   "latex": ">",
+   "name": "greater than",
+   "unicode": ">"
+  },
+  {
+   "latex": "\\neq",
+   "name": "not equal",
+   "unicode": "≠"
+  },
+  {
+   "latex": "\\equiv",
+   "name": "congruent / equivalent",
+   "unicode": "≡"
+  },
+  {
+   "latex": "\\sim",
+   "name": "equivalence relation",
+   "unicode": "∼"
+  },
+  {
+   "latex": "\\mid",
+   "name": "divides",
+   "unicode": "∣"
+  },
+  {
+   "latex": "\\nmid",
+   "name": "does not divide",
+   "unicode": "∤"
+  },
+  {
+   "latex": "\\circ",
+   "name": "function composition",
+   "unicode": "∘"
+  },
+  {
+   "latex": "\\sum",
+   "name": "summation",
+   "unicode": "∑"
+  },
+  {
+   "latex": "\\prod",
+   "name": "product",
+   "unicode": "∏"
+  },
+  {
+   "latex": "\\infty",
+   "name": "infinity",
+   "unicode": "∞"
+  },
+  {
+   "latex": "\\lfloor",
+   "name": "left floor",
+   "unicode": "⌊"
+  },
+  {
+   "latex": "\\rfloor",
+   "name": "right floor",
+   "unicode": "⌋"
+  },
+  {
+   "latex": "\\lceil",
+   "name": "left ceiling",
+   "unicode": "⌈"
+  },
+  {
+   "latex": "\\rceil",
+   "name": "right ceiling",
+   "unicode": "⌉"
+  }
+ ],
+ "layers": [
+  {
+   "type": "conv2d",
+   "in_channels": 1,
+   "out_channels": 32,
+   "relu": true,
+   "kernel": {
+    "offset": 0,
+    "length": 288
+   },
+   "bias": {
+    "offset": 288,
+    "length": 32
+   }
+  },
+  {
+   "type": "conv2d",
+   "in_channels": 32,
+   "out_channels": 32,
+   "relu": true,
+   "kernel": {
+    "offset": 320,
+    "length": 9216
+   },
+   "bias": {
+    "offset": 9536,
+    "length": 32
+   }
+  },
+  {
+   "type": "maxpool2d"
+  },
+  {
+   "type": "conv2d",
+   "in_channels": 32,
+   "out_channels": 64,
+   "relu": true,
+   "kernel": {
+    "offset": 9568,
+    "length": 18432
+   },
+   "bias": {
+    "offset": 28000,
+    "length": 64
+   }
+  },
+  {
+   "type": "conv2d",
+   "in_channels": 64,
+   "out_channels": 64,
+   "relu": true,
+   "kernel": {
+    "offset": 28064,
+    "length": 36864
+   },
+   "bias": {
+    "offset": 64928,
+    "length": 64
+   }
+  },
+  {
+   "type": "maxpool2d"
+  },
+  {
+   "type": "conv2d",
+   "in_channels": 64,
+   "out_channels": 128,
+   "relu": true,
+   "kernel": {
+    "offset": 64992,
+    "length": 73728
+   },
+   "bias": {
+    "offset": 138720,
+    "length": 128
+   }
+  },
+  {
+   "type": "maxpool2d"
+  },
+  {
+   "type": "flatten"
+  },
+  {
+   "type": "dense",
+   "in_features": 2048,
+   "out_features": 256,
+   "activation": "relu",
+   "kernel": {
+    "offset": 138848,
+    "length": 524288
+   },
+   "bias": {
+    "offset": 663136,
+    "length": 256
+   }
+  },
+  {
+   "type": "dense",
+   "in_features": 256,
+   "out_features": 57,
+   "activation": "softmax",
+   "kernel": {
+    "offset": 663392,
+    "length": 14592
+   },
+   "bias": {
+    "offset": 677984,
+    "length": 57
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
   "model": "hasy_cnn",
-  "trained_at": "2026-12-03T07:05:58+00:00",
+  "trained_at": "2026-12-03T18:42:46+00:00",
   "num_classes": 57,
   "dataset": {
     "source": "HASYv2 (curated discrete-math / set-theory subset)",
@@ -12,22 +12,22 @@
     "max_per_class": 2000
   },
   "test": {
-    "accuracy": 0.9747,
-    "top3_accuracy": 0.9914,
-    "top5_accuracy": 0.9948,
-    "macro_recall": 0.9746,
+    "accuracy": 0.9791,
+    "top3_accuracy": 0.9927,
+    "top5_accuracy": 0.9956,
+    "macro_recall": 0.9786,
     "samples": 5729,
     "per_class": {
       "\\in": {
-        "accuracy": 0.92,
+        "accuracy": 0.94,
         "support": 200
       },
       "\\notin": {
-        "accuracy": 1.0,
+        "accuracy": 0.9771,
         "support": 131
       },
       "\\ni": {
-        "accuracy": 0.9592,
+        "accuracy": 1.0,
         "support": 49
       },
       "\\subset": {
@@ -35,7 +35,7 @@
         "support": 77
       },
       "\\subseteq": {
-        "accuracy": 0.9557,
+        "accuracy": 0.9747,
         "support": 158
       },
       "\\supset": {
@@ -55,11 +55,11 @@
         "support": 92
       },
       "\\cap": {
-        "accuracy": 0.9636,
+        "accuracy": 0.9727,
         "support": 110
       },
       "\\emptyset": {
-        "accuracy": 0.9758,
+        "accuracy": 0.9879,
         "support": 165
       },
       "\\setminus": {
@@ -75,7 +75,7 @@
         "support": 36
       },
       "\\aleph": {
-        "accuracy": 0.9211,
+        "accuracy": 0.9342,
         "support": 76
       },
       "\\{": {
@@ -91,7 +91,7 @@
         "support": 107
       },
       "\\mathbb{Z}": {
-        "accuracy": 1.0,
+        "accuracy": 0.9907,
         "support": 107
       },
       "\\mathbb{Q}": {
@@ -99,19 +99,19 @@
         "support": 28
       },
       "\\mathbb{R}": {
-        "accuracy": 0.995,
+        "accuracy": 1.0,
         "support": 200
       },
       "\\mathbb{C}": {
-        "accuracy": 0.9048,
+        "accuracy": 0.9286,
         "support": 42
       },
       "\\forall": {
-        "accuracy": 0.955,
+        "accuracy": 0.96,
         "support": 200
       },
       "\\exists": {
-        "accuracy": 0.9643,
+        "accuracy": 0.9857,
         "support": 140
       },
       "\\nexists": {
@@ -131,11 +131,11 @@
         "support": 86
       },
       "\\oplus": {
-        "accuracy": 0.9627,
+        "accuracy": 0.9925,
         "support": 134
       },
       "\\Rightarrow": {
-        "accuracy": 0.985,
+        "accuracy": 0.99,
         "support": 200
       },
       "\\Leftrightarrow": {
@@ -143,7 +143,7 @@
         "support": 148
       },
       "\\rightarrow": {
-        "accuracy": 0.9873,
+        "accuracy": 0.9937,
         "support": 158
       },
       "\\leftrightarrow": {
@@ -151,7 +151,7 @@
         "support": 50
       },
       "\\mapsto": {
-        "accuracy": 0.9909,
+        "accuracy": 1.0,
         "support": 110
       },
       "\\top": {
@@ -159,7 +159,7 @@
         "support": 34
       },
       "\\bot": {
-        "accuracy": 0.9344,
+        "accuracy": 0.9399,
         "support": 183
       },
       "\\vdash": {
@@ -167,7 +167,7 @@
         "support": 107
       },
       "\\models": {
-        "accuracy": 0.9892,
+        "accuracy": 0.9785,
         "support": 93
       },
       "\\therefore": {
@@ -179,11 +179,11 @@
         "support": 22
       },
       "\\leq": {
-        "accuracy": 0.9586,
+        "accuracy": 0.9655,
         "support": 145
       },
       "\\geq": {
-        "accuracy": 0.9487,
+        "accuracy": 0.9573,
         "support": 117
       },
       "<": {
@@ -199,7 +199,7 @@
         "support": 153
       },
       "\\equiv": {
-        "accuracy": 1.0,
+        "accuracy": 0.995,
         "support": 200
       },
       "\\sim": {
@@ -215,19 +215,19 @@
         "support": 35
       },
       "\\circ": {
-        "accuracy": 0.9592,
+        "accuracy": 0.9796,
         "support": 98
       },
       "\\sum": {
-        "accuracy": 0.98,
+        "accuracy": 0.97,
         "support": 200
       },
       "\\prod": {
-        "accuracy": 0.964,
+        "accuracy": 0.991,
         "support": 111
       },
       "\\infty": {
-        "accuracy": 0.985,
+        "accuracy": 0.98,
         "support": 200
       },
       "\\lfloor": {
@@ -249,39 +249,19 @@
     },
     "top_confusions": [
       {
-        "true": "\\in",
-        "predicted": "\\subset",
-        "count": 7
-      },
-      {
         "true": "\\forall",
         "predicted": "\\vee",
+        "count": 6
+      },
+      {
+        "true": "\\in",
+        "predicted": "\\subset",
         "count": 6
       },
       {
         "true": "\\lfloor",
         "predicted": "\\mid",
         "count": 5
-      },
-      {
-        "true": "\\subseteq",
-        "predicted": "\\leq",
-        "count": 4
-      },
-      {
-        "true": "\\in",
-        "predicted": "\\leq",
-        "count": 4
-      },
-      {
-        "true": "\\bot",
-        "predicted": "\\rfloor",
-        "count": 4
-      },
-      {
-        "true": "\\bot",
-        "predicted": "\\lfloor",
-        "count": 3
       },
       {
         "true": "\\subseteq",
@@ -294,23 +274,43 @@
         "count": 3
       },
       {
-        "true": "\\ni",
-        "predicted": "\\geq",
+        "true": "\\bot",
+        "predicted": "\\lfloor",
+        "count": 3
+      },
+      {
+        "true": "\\bot",
+        "predicted": "\\rfloor",
+        "count": 3
+      },
+      {
+        "true": "\\subset",
+        "predicted": "\\subseteq",
+        "count": 2
+      },
+      {
+        "true": "\\in",
+        "predicted": "\\leq",
+        "count": 2
+      },
+      {
+        "true": "\\bot",
+        "predicted": "\\nmid",
         "count": 2
       }
     ]
   },
   "validation": {
-    "accuracy": 0.9731,
-    "top3_accuracy": 0.9928,
+    "accuracy": 0.9759,
+    "top3_accuracy": 0.9935,
     "top5_accuracy": 0.996,
-    "macro_recall": 0.9722,
+    "macro_recall": 0.9731,
     "samples": 5729
   },
   "training": {
     "epochs_run": 40,
-    "best_epoch": 33,
-    "seconds": 667.0,
+    "best_epoch": 40,
+    "seconds": 702.9,
     "parameters": 679001,
     "tensorflow": "2.22.0",
     "python": "3.11.18"
@@ -318,6 +318,6 @@
   "tflite_export": {
     "size_bytes": 2720204,
     "top1_agreement_with_keras": 1.0,
-    "max_abs_prob_diff": 1.6689300537109375e-06
+    "max_abs_prob_diff": 8.940696716308594e-07
   }
 }

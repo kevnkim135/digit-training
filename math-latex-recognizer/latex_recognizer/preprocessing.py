@@ -1,8 +1,11 @@
-"""Image preprocessing shared by training and serving.
+"""Image preprocessing shared by training, the Python API and the Chrome extension.
 
 Every image the model sees -- HASYv2 training samples, canvas drawings and
-uploaded images -- goes through ``fit_to_frame``, so the training and inference
-pipelines cannot drift apart.
+uploaded images -- goes through ``fit_to_frame``. The Chrome extension runs
+an exact JavaScript port (``extension/lib/preprocess.js``), so every step is
+defined with integer or plain IEEE-754 arithmetic rather than library resize /
+line-drawing routines, which would differ between Python and the browser.
+``tests/test_js_parity.py`` checks both implementations produce identical bits.
 
 Model input convention (matches HASYv2 after inversion):
   * 32x32, float32, values exactly 0.0 or 1.0
@@ -13,14 +16,14 @@ Model input convention (matches HASYv2 after inversion):
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 IMG_SIZE = 32
 STROKE_WIDTH = 2  # HASYv2 strokes are ~2 px wide at 32x32 (measured run-length mode)
-INK_THRESHOLD = 0.5  # binarisation threshold for full-resolution ink
 RENDER_SCALE = 8  # strokes are rasterised at 8x resolution, then fitted to 32x32
 MAX_DIMENSION = 4096  # reject absurdly large uploads before decoding pixels
 
@@ -32,40 +35,51 @@ class EmptyInputError(ValueError):
     """Raised when an input contains no ink to classify."""
 
 
-def fit_to_frame(ink: np.ndarray, any_ink_when_shrinking: bool = True) -> np.ndarray:
-    """Crops ``ink`` (HxW, ink-high, values in [0, 1]) to its bounding box and
-    fits it into the 32x32 binary model frame.
+def _overlaps(n: int, d: int) -> np.ndarray:
+    """(d, n) matrix of overlap lengths between d output pixels and n source
+    pixels along one axis, in units where output pixel i spans [i*n, (i+1)*n)
+    and source pixel k spans [k*d, (k+1)*d). All values are integers."""
+    i = np.arange(d, dtype=np.int64)[:, None]
+    k = np.arange(n, dtype=np.int64)[None, :]
+    lo = np.maximum(i * n, k * d)
+    hi = np.minimum((i + 1) * n, (k + 1) * d)
+    return np.clip(hi - lo, 0, None).astype(np.float64)
 
-    When the crop has to be shrunk, ``any_ink_when_shrinking`` makes an output
-    pixel ink if *any* source pixel it covers is ink. That keeps thin strokes
-    from large images/screenshots intact (a 2 px pen line in a 1600 px image
-    would otherwise vanish). Rendered strokes, whose width is already chosen
-    for the 32 px target, pass False and use a 50% coverage threshold.
+
+def fit_to_frame(ink: np.ndarray, any_ink_when_shrinking: bool = True) -> np.ndarray:
+    """Crops ``ink`` (HxW; ink where value >= 0.5) to its bounding box and fits
+    it into the 32x32 binary model frame.
+
+    Each output pixel's ink coverage is computed exactly (integer overlap
+    areas). An output pixel is ink if coverage >= 50%, except when shrinking
+    with ``any_ink_when_shrinking``: then any ink at all counts, which keeps
+    thin strokes from large images/screenshots intact. Rendered strokes, whose
+    width is already chosen for the 32 px target, pass False.
     """
     if ink.ndim != 2:
         raise ValueError(f"expected a 2-D ink map, got shape {ink.shape}")
-    mask = ink >= INK_THRESHOLD
+    mask = ink >= 0.5
     if not mask.any():
         raise EmptyInputError("no ink found in the input")
 
     ys, xs = np.nonzero(mask)
     crop = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
     h, w = crop.shape
-    scale = IMG_SIZE / max(h, w)
-    new_h = min(IMG_SIZE, max(1, round(h * scale)))
-    new_w = min(IMG_SIZE, max(1, round(w * scale)))
+    m = max(h, w)
+    # round-half-up(dim * 32 / m), in exact integer arithmetic
+    new_h = min(IMG_SIZE, max(1, (2 * h * IMG_SIZE + m) // (2 * m)))
+    new_w = min(IMG_SIZE, max(1, (2 * w * IMG_SIZE + m) // (2 * m)))
 
     if (new_h, new_w) == (h, w):
-        fitted = crop.astype(np.float32)
+        fitted = crop
     else:
-        # BOX filtering = area averaging, so a pixel's value is its ink coverage.
-        # Float ("F") mode so a tiny non-zero coverage is not rounded away.
-        img = Image.fromarray(crop.astype(np.float32))
-        coverage = np.asarray(img.resize((new_w, new_h), Image.Resampling.BOX), dtype=np.float32)
-        if scale < 1.0 and any_ink_when_shrinking:
-            fitted = (coverage > 1e-6).astype(np.float32)
+        # covered[i, j] = ink area inside output pixel (i, j); the pixel's total
+        # area is h * w. float64 matmul of integer values below 2**53 is exact.
+        covered = _overlaps(h, new_h) @ crop.astype(np.float64) @ _overlaps(w, new_w).T
+        if m > IMG_SIZE and any_ink_when_shrinking:
+            fitted = covered > 0
         else:
-            fitted = (coverage >= INK_THRESHOLD).astype(np.float32)
+            fitted = 2 * covered >= h * w
 
     out = np.zeros((IMG_SIZE, IMG_SIZE), dtype=np.float32)
     top = (IMG_SIZE - new_h) // 2
@@ -74,38 +88,50 @@ def fit_to_frame(ink: np.ndarray, any_ink_when_shrinking: bool = True) -> np.nda
     return out
 
 
-def image_to_ink(img: Image.Image) -> np.ndarray:
-    """Converts a PIL image to an ink-high float map in [0, 1].
+def rgba_to_mask(rgba: np.ndarray) -> np.ndarray:
+    """(H, W, 4) uint8 RGBA -> boolean ink mask.
 
-    Transparent pixels are treated as background. Dark-on-light is the expected
-    convention (HASYv2, paper, the web canvas); light-on-dark images (e.g. a
-    white-on-black MNIST-style drawing) are detected from the border and
-    inverted.
+    Transparent pixels count as white background. Dark-on-light is the
+    expected convention (HASYv2, paper, the web canvas); light-on-dark images
+    (e.g. a white-on-black MNIST-style drawing) are detected from the border
+    and inverted. Integer arithmetic only, mirrored in preprocess.js.
     """
+    if rgba.ndim != 3 or rgba.shape[2] != 4:
+        raise ValueError(f"expected an (H, W, 4) RGBA array, got shape {rgba.shape}")
+    px = rgba.astype(np.int64)
+    a = px[..., 3]
+    # composite over white: c' = round((c*a + 255*(255-a)) / 255)
+    rgb = (px[..., :3] * a[..., None] + 255 * (255 - a[..., None]) + 127) // 255
+    # ITU-R 601-2 luma, Pillow's fixed-point formula
+    lum = (rgb[..., 0] * 19595 + rgb[..., 1] * 38470 + rgb[..., 2] * 7471 + 0x8000) >> 16
+
+    border = np.concatenate([lum[0, :], lum[-1, :], lum[:, 0], lum[:, -1]])
+    # mean border ink (1 - lum/255) > 0.5  <=>  2 * sum(255 - lum) > 255 * n
+    if 2 * int((255 - border).sum()) > 255 * border.size:
+        return lum >= 128  # light-on-dark: light pixels are ink
+    return lum <= 127  # ink = 1 - lum/255 >= 0.5
+
+
+def image_to_mask(img: Image.Image) -> np.ndarray:
     if img.width > MAX_DIMENSION or img.height > MAX_DIMENSION:
         raise ValueError(f"image too large (max {MAX_DIMENSION}px per side)")
-    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
-        rgba = img.convert("RGBA")
-        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
-        img = Image.alpha_composite(background, rgba)
-    gray = np.asarray(img.convert("L"), dtype=np.float32) / 255.0
-    ink = 1.0 - gray
-
-    border = np.concatenate([ink[0, :], ink[-1, :], ink[:, 0], ink[:, -1]])
-    if border.mean() > 0.5:  # background is dark -> the drawing is light-on-dark
-        ink = 1.0 - ink
-    return ink
+    return rgba_to_mask(np.asarray(img.convert("RGBA"), dtype=np.uint8))
 
 
 def preprocess_image(img: Image.Image) -> np.ndarray:
     """Full pipeline for raster input (HASYv2 PNGs and uploaded images)."""
-    return fit_to_frame(image_to_ink(img))
+    return fit_to_frame(image_to_mask(img))
 
 
 def render_strokes(strokes: Sequence[Stroke]) -> np.ndarray:
     """Rasterises pen strokes (lists of (x, y) points, any coordinate scale)
     the way HASYv2 was produced from write-math.com recordings: the drawing is
-    scaled so its longer side fills the frame and drawn with ~2 px lines."""
+    scaled so its longer side fills the frame and drawn with ~2 px lines.
+
+    Lines are drawn as round-capped "capsules": a pixel is ink if its centre is
+    within ``radius`` of any segment. This is plain IEEE-754 arithmetic in a
+    fixed order, so preprocess.js reproduces it bit for bit.
+    """
     points = [(float(p[0]), float(p[1])) for stroke in strokes for p in stroke]
     if not points:
         raise EmptyInputError("no strokes to render")
@@ -113,31 +139,43 @@ def render_strokes(strokes: Sequence[Stroke]) -> np.ndarray:
     if not np.isfinite(arr).all():
         raise ValueError("stroke coordinates must be finite numbers")
 
-    min_xy = arr.min(axis=0)
-    extent = float((arr.max(axis=0) - min_xy).max())
+    min_x, min_y = float(arr[:, 0].min()), float(arr[:, 1].min())
+    extent = max(float(arr[:, 0].max()) - min_x, float(arr[:, 1].max()) - min_y)
     if extent == 0.0:
         raise EmptyInputError("the drawing is a single point")
     # The rendered ink spans ~`size` px including the line width, so after
-    # fitting to 32 px (factor IMG_SIZE / size) lines end up STROKE_WIDTH wide.
+    # fitting to 32 px lines end up STROKE_WIDTH wide.
     size = IMG_SIZE * RENDER_SCALE
-    width = STROKE_WIDTH * RENDER_SCALE
-    margin = width // 2 + 1  # keep the full line width inside the canvas
+    radius = STROKE_WIDTH * RENDER_SCALE / 2
+    margin = radius + 1
     scale = (size - 2 * margin) / extent
+    r2 = radius * radius
 
-    canvas = Image.new("L", (size, size), 0)
-    draw = ImageDraw.Draw(canvas)
-    radius = width / 2
+    grid = np.zeros((size, size), dtype=bool)
     for stroke in strokes:
-        pts = [((p[0] - min_xy[0]) * scale + margin, (p[1] - min_xy[1]) * scale + margin) for p in stroke]
+        pts = [((float(p[0]) - min_x) * scale + margin, (float(p[1]) - min_y) * scale + margin) for p in stroke]
         if not pts:
             continue
-        if len(pts) > 1:
-            draw.line(pts, fill=255, width=width, joint="curve")
-        for x, y in (pts[0], pts[-1]):  # round caps, like a pen tip
-            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=255)
+        segments = list(zip(pts[:-1], pts[1:], strict=True)) if len(pts) > 1 else [(pts[0], pts[0])]
+        for (ax, ay), (bx, by) in segments:
+            x0 = max(0, math.ceil(min(ax, bx) - radius - 0.5))
+            x1 = min(size - 1, math.floor(max(ax, bx) + radius - 0.5))
+            y0 = max(0, math.ceil(min(ay, by) - radius - 0.5))
+            y1 = min(size - 1, math.floor(max(ay, by) + radius - 0.5))
+            if x0 > x1 or y0 > y1:
+                continue
+            cx = np.arange(x0, x1 + 1, dtype=np.float64)[None, :] + 0.5
+            cy = np.arange(y0, y1 + 1, dtype=np.float64)[:, None] + 0.5
+            dx, dy = bx - ax, by - ay
+            seg2 = dx * dx + dy * dy
+            if seg2 == 0.0:
+                ex, ey = cx - ax, cy - ay
+            else:
+                t = np.clip(((cx - ax) * dx + (cy - ay) * dy) / seg2, 0.0, 1.0)
+                ex, ey = cx - (ax + t * dx), cy - (ay + t * dy)
+            grid[y0 : y1 + 1, x0 : x1 + 1] |= ex * ex + ey * ey <= r2
 
-    ink = np.asarray(canvas, dtype=np.float32) / 255.0
-    return fit_to_frame(ink, any_ink_when_shrinking=False)
+    return fit_to_frame(grid, any_ink_when_shrinking=False)
 
 
 def to_bits(x: np.ndarray) -> bytes:

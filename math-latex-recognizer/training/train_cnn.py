@@ -10,6 +10,8 @@ Outputs in models/:
     metrics.json          test/val accuracy, per-class accuracy, confusions
     history.json          per-epoch loss/accuracy
     training_curves.png   loss and accuracy curves
+and the in-browser copy for the Chrome extension in extension/model/
+(see training/export_web_model.py; skip with --no-web-export).
 """
 
 from __future__ import annotations
@@ -172,6 +174,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--max-per-class", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--no-web-export", action="store_true", help="don't update extension/model/")
     args = parser.parse_args()
 
     keras.utils.set_random_seed(args.seed)
@@ -224,6 +227,11 @@ def main() -> None:
 
     labels = {"img_size": IMG_SIZE, "classes": labels_payload()}
     (args.out_dir / "labels.json").write_text(json.dumps(labels, indent=2, ensure_ascii=False) + "\n")
+
+    if not args.no_web_export:
+        from training.export_web_model import export as export_web_model
+
+        export_web_model(model, check_inputs=data.X[te][:256].astype(np.float32))
 
     best_epoch = int(np.argmax(history["val_accuracy"])) + 1
     metrics = {

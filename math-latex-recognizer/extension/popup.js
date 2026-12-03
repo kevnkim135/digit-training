@@ -1,68 +1,18 @@
-"use strict";
+// Popup / window UI. Everything runs locally in the browser: preprocessing
+// (lib/preprocess.js) and the CNN (lib/cnn.js, weights in model/). No server.
 
-// Popup / window UI. Talks to the local FastAPI backend (default
-// http://127.0.0.1:8000), which runs the trained CNN.
+import { EmptyInputError, MAX_DIMENSION, IMG_SIZE, preprocessRGBA, renderStrokes } from "./lib/preprocess.js";
+import { SymbolCNN } from "./lib/cnn.js";
 
-const DEFAULT_SERVER = "http://127.0.0.1:8000";
-const MAX_IMAGE_CHARS = 2_900_000; // backend limit is 3,000,000 base64 chars
-const MAX_IMAGE_SIDE = 2000;
 const PAD_W = 340;
 const PAD_H = 220;
 const LINE_WIDTH = 6;
 
 const $ = (id) => document.getElementById(id);
 
-let server = DEFAULT_SERVER;
+let model = null;
 let autoCopy = true;
-let requestSeq = 0;
-
-// ------------------------------------------------------------------ settings
-
-function isAllowedServer(url) {
-  // host_permissions in manifest.json cover only these hosts (any port).
-  try {
-    const u = new URL(url);
-    return u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost");
-  } catch {
-    return false;
-  }
-}
-
-async function loadSettings() {
-  const s = await chrome.storage.sync.get({ serverUrl: DEFAULT_SERVER, autoCopy: true });
-  server = isAllowedServer(s.serverUrl) ? s.serverUrl.replace(/\/+$/, "") : DEFAULT_SERVER;
-  autoCopy = Boolean(s.autoCopy);
-  $("server").value = server;
-  $("server-shown").textContent = server;
-  $("autocopy").checked = autoCopy;
-}
-
-$("autocopy").addEventListener("change", (e) => {
-  autoCopy = e.target.checked;
-  chrome.storage.sync.set({ autoCopy });
-});
-
-$("save-server").addEventListener("click", async () => {
-  const value = $("server").value.trim().replace(/\/+$/, "");
-  if (!isAllowedServer(value)) {
-    setStatus("Backend must be http://127.0.0.1:<port> or http://localhost:<port>.", "err");
-    return;
-  }
-  server = value;
-  $("server-shown").textContent = server;
-  await chrome.storage.sync.set({ serverUrl: server });
-  setStatus("Saved.", "ok");
-  checkBackend();
-});
-
-async function checkBackend() {
-  try {
-    const res = await fetch(server + "/healthz", { signal: AbortSignal.timeout(2500) });
-    $("offline").hidden = res.ok;
-  } catch {
-    $("offline").hidden = false;
-  }
-}
+let pending = null; // input waiting for the model to finish loading
 
 // ------------------------------------------------------------------ UI helpers
 
@@ -87,11 +37,10 @@ $("tab-image").addEventListener("click", () => {
   $("drop").focus();
 });
 
-function errorDetail(data) {
-  if (typeof data.detail === "string") return data.detail;
-  if (Array.isArray(data.detail) && data.detail[0]) return data.detail[0].msg;
-  return "request failed";
-}
+$("autocopy").addEventListener("change", (e) => {
+  autoCopy = e.target.checked;
+  chrome.storage.sync.set({ autoCopy });
+});
 
 async function copyText(text) {
   try {
@@ -106,47 +55,50 @@ async function copyText(text) {
 
 // ------------------------------------------------------------------ prediction
 
-async function predict(payload) {
-  const seq = ++requestSeq;
-  setStatus("Recognising…");
-  let res;
-  let data;
+// input: () => Float32Array(1024), so preprocessing errors are reported the same way
+async function classify(makeInput) {
+  if (!model) {
+    pending = makeInput;
+    setStatus("Loading model…");
+    return;
+  }
+  const t0 = performance.now();
+  let x;
   try {
-    res = await fetch(server + "/api/v1/predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, top_k: 5 }),
-    });
-    data = await res.json().catch(() => ({}));
-  } catch {
-    if (seq === requestSeq) {
-      $("offline").hidden = false;
-      setStatus("Can't reach the backend.", "err");
-    }
+    x = makeInput();
+  } catch (err) {
+    setStatus(err instanceof EmptyInputError ? "Nothing to recognise: " + err.message : "Error: " + err.message, "err");
     return;
   }
-  if (seq !== requestSeq) return; // superseded by a newer request
-  $("offline").hidden = true;
-  if (!res.ok) {
-    setStatus("Error: " + errorDetail(data), "err");
-    return;
-  }
-  render(data);
+  const candidates = model.topK(x, 5);
+  const ms = Math.round(performance.now() - t0);
+  render(candidates, x);
+  const docs = `$$ ${candidates[0].latex} $$`;
   if (autoCopy) {
-    await copyText(data.docs_latex);
-    setStatus(`Copied ${data.docs_latex}. Paste it into your doc.`, "ok");
+    await copyText(docs);
+    setStatus(`Copied ${docs}. Paste it into your doc. (${ms} ms)`, "ok");
   } else {
-    setStatus(`${data.latency_ms} ms`);
+    setStatus(`${ms} ms`);
   }
 }
 
-function render(data) {
+function drawPreview(x) {
+  const ctx = $("preview").getContext("2d");
+  const img = ctx.createImageData(IMG_SIZE, IMG_SIZE);
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i] ? 0 : 255;
+    img.data.set([v, v, v, 255], 4 * i);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function render(candidates, x) {
   $("result").hidden = false;
-  showChoice(data.candidates[0]);
-  $("preview").src = data.input_preview;
+  showChoice(candidates[0]);
+  drawPreview(x);
   const list = $("cands");
   list.replaceChildren();
-  data.candidates.forEach((c, i) => {
+  candidates.forEach((c, i) => {
     const li = document.createElement("li");
     li.className = "cand" + (i === 0 ? " chosen" : "");
     li.title = "Use this symbol";
@@ -224,10 +176,13 @@ function redraw() {
 
 function pointFrom(e) {
   const r = canvas.getBoundingClientRect();
-  return [
-    Math.round((e.clientX - r.left) * (PAD_W / r.width) * 10) / 10,
-    Math.round((e.clientY - r.top) * (PAD_H / r.height) * 10) / 10,
-  ];
+  return [(e.clientX - r.left) * (PAD_W / r.width), (e.clientY - r.top) * (PAD_H / r.height)];
+}
+
+function scheduleClassify(delay) {
+  clearTimeout(predictTimer);
+  const snapshot = strokes.map((s) => s.slice());
+  predictTimer = setTimeout(() => classify(() => renderStrokes(snapshot)), delay);
 }
 
 canvas.addEventListener("pointerdown", (e) => {
@@ -249,8 +204,7 @@ canvas.addEventListener("pointermove", (e) => {
 function endStroke() {
   if (!current) return;
   current = null;
-  clearTimeout(predictTimer);
-  predictTimer = setTimeout(() => predict({ strokes }), 350);
+  scheduleClassify(250);
 }
 canvas.addEventListener("pointerup", endStroke);
 canvas.addEventListener("pointercancel", endStroke);
@@ -259,7 +213,6 @@ function clearPad() {
   strokes = [];
   current = null;
   clearTimeout(predictTimer);
-  requestSeq++; // ignore in-flight responses
   redraw();
   $("result").hidden = true;
   setStatus("");
@@ -268,12 +221,8 @@ function clearPad() {
 function undo() {
   strokes.pop();
   redraw();
-  if (strokes.length) {
-    clearTimeout(predictTimer);
-    predictTimer = setTimeout(() => predict({ strokes }), 200);
-  } else {
-    clearPad();
-  }
+  if (strokes.length) scheduleClassify(150);
+  else clearPad();
 }
 
 $("clear").addEventListener("click", clearPad);
@@ -297,29 +246,25 @@ function loadImageElement(src) {
   });
 }
 
-// Re-encodes any browser-decodable image (PNG, JPEG, WebP, GIF, SVG, AVIF…)
-// as a PNG data URL small enough for the backend.
-async function blobToPngDataUrl(blob) {
-  const objectUrl = URL.createObjectURL(blob);
+// Decodes any browser-supported image (PNG, JPEG, WebP, GIF, SVG, AVIF…) to
+// RGBA pixels. Images larger than MAX_DIMENSION are scaled down to fit.
+async function blobToRGBA(blob) {
+  const url = URL.createObjectURL(blob);
   try {
-    const img = await loadImageElement(objectUrl);
+    const img = await loadImageElement(url);
     const w0 = img.naturalWidth || 512; // SVGs may have no intrinsic size
     const h0 = img.naturalHeight || 512;
-    let scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(w0, h0));
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(w0 * scale));
-      c.height = Math.max(1, Math.round(h0 * scale));
-      const cctx = c.getContext("2d");
-      cctx.imageSmoothingQuality = "high";
-      cctx.drawImage(img, 0, 0, c.width, c.height);
-      const dataUrl = c.toDataURL("image/png");
-      if (dataUrl.length <= MAX_IMAGE_CHARS) return dataUrl;
-      scale *= 0.7;
-    }
-    throw new Error("image is too large");
+    const s = Math.min(1, MAX_DIMENSION / Math.max(w0, h0));
+    const w = Math.max(1, Math.round(w0 * s));
+    const h = Math.max(1, Math.round(h0 * s));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const cctx = c.getContext("2d", { willReadFrequently: true });
+    cctx.drawImage(img, 0, 0, w, h);
+    return { data: cctx.getImageData(0, 0, w, h).data, width: w, height: h };
   } finally {
-    URL.revokeObjectURL(objectUrl);
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -331,11 +276,13 @@ async function handleImageBlob(blob) {
     return;
   }
   try {
-    const dataUrl = await blobToPngDataUrl(blob);
-    $("source").src = dataUrl;
-    $("source").hidden = false;
+    const { data, width, height } = await blobToRGBA(blob);
+    const preview = $("source");
+    if (preview.src.startsWith("blob:")) URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(blob);
+    preview.hidden = false;
     $("drop-hint").hidden = true;
-    await predict({ image: dataUrl });
+    await classify(() => preprocessRGBA(data, height, width));
   } catch (err) {
     setStatus("Error: " + err.message, "err");
   }
@@ -423,8 +370,22 @@ document.addEventListener("paste", (e) => {
 
 (async () => {
   redraw();
-  await loadSettings();
-  checkBackend();
+  const settings = await chrome.storage.sync.get({ autoCopy: true });
+  autoCopy = Boolean(settings.autoCopy);
+  $("autocopy").checked = autoCopy;
+
   const src = new URLSearchParams(location.search).get("src");
   if (src) loadImageFromUrl(src); // opened from the right-click menu
+
+  try {
+    model = await SymbolCNN.load(chrome.runtime.getURL("model/"));
+    $("model-info").textContent = `model ${model.version}`;
+    if (pending) {
+      const make = pending;
+      pending = null;
+      await classify(make);
+    }
+  } catch (err) {
+    setStatus("Could not load the model: " + err.message, "err");
+  }
 })();

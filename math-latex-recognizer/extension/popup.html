@@ -14,17 +14,11 @@
     </nav>
   </header>
 
-  <div id="offline" class="banner" hidden>
-    Can't reach the backend at <code id="server-shown"></code>.<br>
-    Start it from <code>math-latex-recognizer/</code>:<br>
-    <code>uvicorn app.main:app --port 8000</code>
-  </div>
-
   <section id="panel-draw">
     <canvas id="pad" width="340" height="220" aria-label="Drawing canvas"></canvas>
     <div class="row">
       <button id="undo" type="button" title="Undo (Ctrl/⌘+Z)">Undo</button>
-      <button id="clear" type="button" title="Clear (Esc)">Clear</button>
+      <button id="clear" type="button">Clear</button>
     </div>
   </section>
 
@@ -50,7 +44,7 @@
         <code id="latex"></code>
         <div id="name" class="muted"></div>
       </div>
-      <img id="preview" class="preview" alt="32×32 model input" title="What the model saw">
+      <canvas id="preview" class="preview" width="32" height="32" title="What the model saw (32×32)"></canvas>
     </div>
     <div class="copy">
       <input id="docs" readonly aria-label="LaTeX for Google Docs">
@@ -63,13 +57,9 @@
 
   <footer>
     <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
-    <details>
-      <summary>Backend</summary>
-      <input id="server" type="url" spellcheck="false" aria-label="Backend URL">
-      <button id="save-server" type="button">Save</button>
-    </details>
+    <span id="model-info" class="muted"></span>
   </footer>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

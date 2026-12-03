@@ -41,8 +41,7 @@ canvas {
   display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
 }
 .banner code { font-size: 11px; }
-#offline { display: block; }
-#offline[hidden], .banner[hidden] { display: none; }
+.banner[hidden] { display: none; }
 #result { margin-top: 12px; }
 .best { display: flex; align-items: center; gap: 12px; }
 .glyph { font-size: 40px; min-width: 48px; text-align: center; line-height: 1; }
@@ -75,10 +74,3 @@ footer {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
   margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
 }
-footer details { text-align: right; }
-footer summary { cursor: pointer; }
-footer details input {
-  width: 180px; margin-top: 4px; font: 12px ui-monospace, Menlo, monospace; padding: 3px 5px;
-  border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text);
-}
-footer details button { padding: 3px 8px; font-size: 12px; }
