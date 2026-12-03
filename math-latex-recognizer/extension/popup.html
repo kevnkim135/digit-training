@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Math Symbol → LaTeX</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <strong>Math Symbol → LaTeX</strong>
+    <nav role="tablist">
+      <button id="tab-draw" class="tab active" role="tab" aria-selected="true">Draw</button>
+      <button id="tab-image" class="tab" role="tab" aria-selected="false">Image</button>
+    </nav>
+  </header>
+
+  <div id="offline" class="banner" hidden>
+    Can't reach the backend at <code id="server-shown"></code>.<br>
+    Start it from <code>math-latex-recognizer/</code>:<br>
+    <code>uvicorn app.main:app --port 8000</code>
+  </div>
+
+  <section id="panel-draw">
+    <canvas id="pad" width="340" height="220" aria-label="Drawing canvas"></canvas>
+    <div class="row">
+      <button id="undo" type="button" title="Undo (Ctrl/⌘+Z)">Undo</button>
+      <button id="clear" type="button" title="Clear (Esc)">Clear</button>
+    </div>
+  </section>
+
+  <section id="panel-image" hidden>
+    <div id="drop" class="drop" tabindex="0">
+      <img id="source" alt="" hidden>
+      <div id="drop-hint">
+        <strong>Paste a screenshot</strong> (⌘V / Ctrl+V)<br>
+        or drop an image here, or
+        <label class="link">choose a file<input id="file" type="file" accept="image/*" hidden></label>
+      </div>
+    </div>
+    <div id="permission" class="banner" hidden>
+      <span id="permission-text"></span>
+      <button id="grant" type="button" class="primary">Allow</button>
+    </div>
+  </section>
+
+  <section id="result" hidden aria-live="polite">
+    <div class="best">
+      <span id="glyph" class="glyph"></span>
+      <div>
+        <code id="latex"></code>
+        <div id="name" class="muted"></div>
+      </div>
+      <img id="preview" class="preview" alt="32×32 model input" title="What the model saw">
+    </div>
+    <div class="copy">
+      <input id="docs" readonly aria-label="LaTeX for Google Docs">
+      <button id="copy" type="button" class="primary">Copy</button>
+    </div>
+    <ul id="cands" class="cands"></ul>
+  </section>
+
+  <div id="status" class="status"></div>
+
+  <footer>
+    <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
+    <details>
+      <summary>Backend</summary>
+      <input id="server" type="url" spellcheck="false" aria-label="Backend URL">
+      <button id="save-server" type="button">Save</button>
+    </details>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

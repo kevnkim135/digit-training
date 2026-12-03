@@ -1,10 +1,10 @@
 import random
 import time
-from deep_network import DigitNetwork
+from deep_network import NeuralNetwork
 from mnist_loader import load_images, load_labels
 
 
-def evaluate(model: DigitNetwork, X_test: list[list[float]], y_test: list[int]) -> float:
+def evaluate(model: NeuralNetwork, X_test: list[list[float]], y_test: list[int]) -> float:
     """Computes classification accuracy (0.0 to 100.0%) on a test dataset."""
     correct = 0
     for x, y in zip(X_test, y_test):
@@ -14,7 +14,7 @@ def evaluate(model: DigitNetwork, X_test: list[list[float]], y_test: list[int]) 
 
 
 def train(
-    model: DigitNetwork,
+    model: NeuralNetwork,
     X_train: list[list[float]],
     y_train: list[int],
     X_test: list[list[float]],
@@ -70,7 +70,7 @@ def train(
 
 def main() -> None:
     # 1. Initialize model
-    model = DigitNetwork(in_dim=784, hid1_dim=128, hid2_dim=128, out_dim=10, seed=42)
+    model = NeuralNetwork(in_dim=784, hid1_dim=128, hid2_dim=128, out_dim=10, seed=42)
 
     # 2. Load real MNIST data
     MAX_TRAIN = 15000

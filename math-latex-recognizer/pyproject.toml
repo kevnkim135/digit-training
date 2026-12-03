@@ -1,0 +1,23 @@
+[project]
+name = "math-latex-recognizer"
+version = "1.0.0"
+description = "Handwritten discrete-math symbol recognition -> copy-ready LaTeX"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# mlp.py is the original from-scratch implementation; keep it verbatim.
+"latex_recognizer/mlp.py" = ["E", "W", "I", "UP"]

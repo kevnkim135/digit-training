@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwritten Math → LaTeX</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --ok: #1f8a4c; --err: #c4320a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a; --panel: #1a1f27; --text: #e6e9ef; --muted: #98a2b3; --line: #2b323d;
+      --accent: #6c9eff; --accent-soft: #1f2b40; --ok: #4cc287; --err: #ff7a59;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 940px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  canvas {
+    display: block; width: 320px; height: 320px; max-width: 100%;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    touch-action: none; cursor: crosshair;
+  }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button, .filebtn {
+    font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  }
+  button:hover, .filebtn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filebtn input { display: none; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  .result-top { display: flex; align-items: center; gap: 18px; min-height: 92px; }
+  .glyph { font-size: 64px; line-height: 1; min-width: 72px; text-align: center; }
+  .latex-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; }
+  .muted { color: var(--muted); }
+  .copy {
+    display: flex; gap: 8px; margin: 14px 0 6px;
+  }
+  .copy input {
+    flex: 1; font: 16px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text);
+  }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 8px; }
+  .cands { list-style: none; margin: 0; padding: 0; }
+  .cand {
+    display: grid; grid-template-columns: 36px 1fr 140px 56px; align-items: center; gap: 10px;
+    padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  }
+  .cand:hover { background: var(--accent-soft); }
+  .cand.chosen { background: var(--accent-soft); outline: 1px solid var(--accent); }
+  .cand .g { font-size: 22px; text-align: center; }
+  .cand code { font-size: 14px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+  .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+  .preview { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  .preview img { width: 64px; height: 64px; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 12px; min-height: 20px; }
+  .status.err { color: var(--err); }
+  .status.ok { color: var(--ok); }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  footer { margin-top: 24px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Handwritten Math → LaTeX</h1>
+  <p class="sub">Draw one discrete-math or set-theory symbol and get LaTeX you can paste into Google Docs.</p>
+
+  <div class="grid">
+    <section class="panel">
+      <canvas id="pad" width="320" height="320" aria-label="Drawing canvas"></canvas>
+      <div class="row">
+        <button id="undo" type="button" title="Undo (Ctrl/⌘+Z)">Undo</button>
+        <button id="clear" type="button" title="Clear (Esc)">Clear</button>
+        <label class="filebtn">Upload image<input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      </div>
+      <p class="hint">Draw large and centred. Predictions update when you lift the pen.</p>
+    </section>
+
+    <section class="panel" aria-live="polite">
+      <div id="empty" class="empty">Your prediction will appear here.</div>
+      <div id="result" hidden>
+        <div class="result-top">
+          <div class="glyph" id="glyph"></div>
+          <div>
+            <div class="latex-code" id="latex"></div>
+            <div class="muted" id="name"></div>
+          </div>
+        </div>
+        <div class="copy">
+          <input id="docs" readonly aria-label="Google Docs LaTeX">
+          <button id="copy" class="primary" type="button">Copy</button>
+        </div>
+        <div class="hint">Paste into a Google Doc with automatic LaTeX conversion turned on.</div>
+
+        <h2>Candidates <span class="muted" style="text-transform:none;letter-spacing:0">(click one to use it instead)</span></h2>
+        <ul class="cands" id="cands"></ul>
+
+        <div class="preview">
+          <img id="preview" alt="32×32 model input">
+          <div class="muted" style="font-size:13px">What the model sees (32×32)</div>
+        </div>
+      </div>
+      <div class="status" id="status"></div>
+    </section>
+  </div>
+
+  <footer>API docs: <a href="/docs">/docs</a> · Model trained on HASYv2.</footer>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById("pad");
+  const ctx = canvas.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+  const CSS_SIZE = 320;
+  const LINE_WIDTH = 7;
+
+  // Crisp drawing on high-DPI screens; stroke coordinates stay in CSS pixels.
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = CSS_SIZE * dpr;
+  canvas.height = CSS_SIZE * dpr;
+  ctx.scale(dpr, dpr);
+
+  let strokes = [];
+  let current = null;
+  let predictTimer = null;
+  let requestSeq = 0;
+
+  function redraw() {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, CSS_SIZE, CSS_SIZE);
+    ctx.strokeStyle = "#111";
+    ctx.fillStyle = "#111";
+    ctx.lineWidth = LINE_WIDTH;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const s of strokes) {
+      if (s.length === 1) {
+        ctx.beginPath();
+        ctx.arc(s[0][0], s[0][1], LINE_WIDTH / 2, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(s[0][0], s[0][1]);
+      for (let i = 1; i < s.length; i++) ctx.lineTo(s[i][0], s[i][1]);
+      ctx.stroke();
+    }
+  }
+
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    const scale = CSS_SIZE / r.width; // canvas may be shrunk by CSS on small screens
+    return [Math.round((e.clientX - r.left) * scale * 10) / 10, Math.round((e.clientY - r.top) * scale * 10) / 10];
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    clearTimeout(predictTimer);
+    current = [point(e)];
+    strokes.push(current);
+    redraw();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!current) return;
+    const p = point(e);
+    const last = current[current.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5) return;
+    current.push(p);
+    redraw();
+  });
+  const endStroke = () => {
+    if (!current) return;
+    current = null;
+    schedulePredict();
+  };
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+
+  function schedulePredict() {
+    clearTimeout(predictTimer);
+    predictTimer = setTimeout(() => predict({ strokes }), 350);
+  }
+
+  function clearAll() {
+    strokes = [];
+    current = null;
+    clearTimeout(predictTimer);
+    requestSeq++; // ignore any in-flight response
+    redraw();
+    $("result").hidden = true;
+    $("empty").hidden = false;
+    setStatus("");
+  }
+
+  function undo() {
+    strokes.pop();
+    redraw();
+    if (strokes.length) schedulePredict(); else clearAll();
+  }
+
+  $("clear").addEventListener("click", clearAll);
+  $("undo").addEventListener("click", undo);
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+    else if (e.key === "Escape") clearAll();
+  });
+
+  $("upload").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { setStatus("Image is larger than 2 MB.", "err"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      strokes = [];
+      redraw();
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(CSS_SIZE / img.width, CSS_SIZE / img.height);
+        ctx.drawImage(img, (CSS_SIZE - img.width * s) / 2, (CSS_SIZE - img.height * s) / 2, img.width * s, img.height * s);
+      };
+      img.src = reader.result;
+      predict({ image: reader.result });
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function setStatus(msg, kind) {
+    const el = $("status");
+    el.textContent = msg;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  async function predict(payload) {
+    const seq = ++requestSeq;
+    setStatus("Recognising…");
+    try {
+      const res = await fetch("/api/v1/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, top_k: 5 }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (seq !== requestSeq) return; // a newer request superseded this one
+      if (!res.ok) {
+        const detail = typeof data.detail === "string" ? data.detail
+          : (Array.isArray(data.detail) && data.detail[0] ? data.detail[0].msg : "request failed");
+        setStatus(`Error: ${detail}`, "err");
+        return;
+      }
+      render(data);
+    } catch (err) {
+      if (seq === requestSeq) setStatus("Network error: is the server running?", "err");
+    }
+  }
+
+  function render(data) {
+    $("empty").hidden = true;
+    $("result").hidden = false;
+    showChoice(data.candidates[0]);
+    $("preview").src = data.input_preview;
+
+    const list = $("cands");
+    list.replaceChildren();
+    data.candidates.forEach((c, i) => {
+      const li = document.createElement("li");
+      li.className = "cand" + (i === 0 ? " chosen" : "");
+      li.title = "Use this symbol";
+      const g = document.createElement("span"); g.className = "g"; g.textContent = c.unicode;
+      const code = document.createElement("code"); code.textContent = c.latex;
+      const bar = document.createElement("div"); bar.className = "bar";
+      const fill = document.createElement("span"); fill.style.width = (c.probability * 100).toFixed(1) + "%";
+      bar.appendChild(fill);
+      const pct = document.createElement("span"); pct.className = "pct"; pct.textContent = (c.probability * 100).toFixed(1) + "%";
+      li.append(g, code, bar, pct);
+      li.addEventListener("click", () => choose(li, c));
+      list.appendChild(li);
+    });
+
+    setStatus(`${data.latency_ms} ms · model ${data.model_version}`);
+  }
+
+  function showChoice(c) {
+    $("glyph").textContent = c.unicode;
+    $("latex").textContent = c.latex;
+    $("name").textContent = c.name;
+    $("docs").value = `$$ ${c.latex} $$`;
+  }
+
+  function choose(li, c) {
+    document.querySelectorAll(".cand").forEach((el) => el.classList.remove("chosen"));
+    li.classList.add("chosen");
+    showChoice(c);
+  }
+
+  $("copy").addEventListener("click", async () => {
+    const text = $("docs").value;
+    try {
+      await navigator.clipboard.writeText(text); // needs HTTPS or localhost
+    } catch {
+      $("docs").select();
+      document.execCommand("copy"); // fallback for plain-HTTP deployments
+    }
+    setStatus("Copied " + text, "ok");
+  });
+
+  redraw();
+})();
+</script>
+</body>
+</html>

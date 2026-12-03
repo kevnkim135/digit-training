@@ -1,6 +1,20 @@
-# Python cache
+# Python
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
 
-# VS Code workspace settings (optional)
+# OS / editor
+.DS_Store
 .vscode/
+
+# HASYv2 dataset (168k images): download separately, see README
+math-latex-recognizer/data/
+
+# Large / regenerable training outputs (the served model, hasy_cnn.tflite, is committed)
+math-latex-recognizer/models/hasy_cnn.keras
+math-latex-recognizer/models/mlp_weights.json
+
+# Packaged extension
+*.zip

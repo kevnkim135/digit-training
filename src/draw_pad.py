@@ -1,10 +1,10 @@
 import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from deep_network import DigitNetwork  # Matches your class name in the screenshot
+from deep_network import NeuralNetwork  # Matches your class name in the screenshot
 
 # Initialize and load trained weights
-nn = DigitNetwork(in_dim=784, hid1_dim=128, hid2_dim=128, out_dim=10)
+nn = NeuralNetwork(in_dim=784, hid1_dim=128, hid2_dim=128, out_dim=10)
 nn.load_weights("weights.json")
 
 HTML_PAGE = """<!DOCTYPE html>

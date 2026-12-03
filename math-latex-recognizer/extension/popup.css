@@ -1,0 +1,84 @@
+:root {
+  --bg: #ffffff; --panel: #f6f7f9; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+  --accent: #2f6fde; --accent-soft: #e8f0fd; --ok: #1f8a4c; --err: #c4320a; --warn-bg: #fff4e5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161a21; --panel: #1f242d; --text: #e6e9ef; --muted: #98a2b3; --line: #2f3742;
+    --accent: #6c9eff; --accent-soft: #1f2b40; --ok: #4cc287; --err: #ff7a59; --warn-bg: #3a2c17;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 372px; padding: 12px 14px 10px; background: var(--bg); color: var(--text);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+nav { display: flex; gap: 4px; }
+button, .link {
+  font: inherit; font-weight: 600; padding: 5px 11px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tab.active { background: var(--accent-soft); border-color: var(--accent); }
+.link { padding: 0; border: none; color: var(--accent); text-decoration: underline; font-weight: 400; }
+canvas {
+  display: block; width: 340px; height: 220px; background: #fff;
+  border: 1px solid var(--line); border-radius: 8px; touch-action: none; cursor: crosshair;
+}
+.row { display: flex; gap: 6px; margin-top: 8px; }
+.drop {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  height: 180px; border: 2px dashed var(--line); border-radius: 10px; color: var(--muted);
+  background: var(--panel); outline: none; overflow: hidden;
+}
+.drop.over, .drop:focus { border-color: var(--accent); }
+.drop img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+.banner {
+  margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); font-size: 12px;
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.banner code { font-size: 11px; }
+#offline { display: block; }
+#offline[hidden], .banner[hidden] { display: none; }
+#result { margin-top: 12px; }
+.best { display: flex; align-items: center; gap: 12px; }
+.glyph { font-size: 40px; min-width: 48px; text-align: center; line-height: 1; }
+.best code { font-size: 15px; }
+.muted { color: var(--muted); }
+.preview {
+  margin-left: auto; width: 40px; height: 40px; image-rendering: pixelated;
+  border: 1px solid var(--line); border-radius: 4px; background: #fff;
+}
+.copy { display: flex; gap: 6px; margin: 10px 0 6px; }
+.copy input {
+  flex: 1; min-width: 0; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--text);
+}
+.cands { list-style: none; margin: 0; padding: 0; }
+.cand {
+  display: grid; grid-template-columns: 28px 1fr 90px 44px; align-items: center; gap: 8px;
+  padding: 3px 6px; border-radius: 6px; cursor: pointer;
+}
+.cand:hover { background: var(--accent-soft); }
+.cand.chosen { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.cand .g { font-size: 17px; text-align: center; }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); }
+.pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+.status { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.status.err { color: var(--err); }
+.status.ok { color: var(--ok); }
+footer {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted);
+}
+footer details { text-align: right; }
+footer summary { cursor: pointer; }
+footer details input {
+  width: 180px; margin-top: 4px; font: 12px ui-monospace, Menlo, monospace; padding: 3px 5px;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text);
+}
+footer details button { padding: 3px 8px; font-size: 12px; }
