@@ -198,7 +198,10 @@ function pointFrom(e) {
 function scheduleClassify(delay) {
   clearTimeout(predictTimer);
   const snapshot = strokes.map((s) => s.slice());
-  predictTimer = setTimeout(() => classify(() => renderStrokes(snapshot)), delay);
+  predictTimer = setTimeout(() => {
+    predictTimer = null;
+    classify(() => renderStrokes(snapshot));
+  }, delay);
 }
 
 canvas.addEventListener("pointerdown", (e) => {
@@ -228,6 +231,7 @@ canvas.addEventListener("pointercancel", endStroke);
 function clearPad() {
   strokes = [];
   current = null;
+  chosen = null;
   clearTimeout(predictTimer);
   redraw();
   $("result").hidden = true;
@@ -245,11 +249,91 @@ $("clear").addEventListener("click", clearPad);
 $("undo").addEventListener("click", undo);
 window.addEventListener("keydown", (e) => {
   const typing = e.target instanceof HTMLInputElement;
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    if (e.target instanceof HTMLButtonElement) return; // let Enter activate the focused button
+    e.preventDefault();
+    insertAndReset();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !$("panel-draw").hidden && !typing) {
     e.preventDefault();
     undo();
   }
 });
+
+// ------------------------------------------------------------------ Enter: insert into the page
+
+// Runs inside the active tab (MAIN world). Google Docs draws its text on a canvas
+// and listens for input on a hidden iframe, so we hand it a synthetic paste
+// event there, which Docs handles like a real paste (including LaTeX detection),
+// falling back to typing the text if Docs doesn't take it.
+// On other pages, insert into the focused text field.
+function insertIntoPage(text) {
+  const iframe = document.querySelector("iframe.docs-texteventtarget-iframe");
+  if (iframe) {
+    const doc = iframe.contentDocument;
+    const target = doc && (doc.querySelector("[contenteditable=true]") || doc.body);
+    if (!target) return "none";
+    const win = iframe.contentWindow;
+    const data = new win.DataTransfer();
+    data.setData("text/plain", text);
+    const evt = new win.ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Docs calls preventDefault() when it handles a paste; if it ignored ours, type it instead
+    if (!target.dispatchEvent(evt)) return "docs";
+    target.focus();
+    return doc.execCommand("insertText", false, text) ? "docs" : "none";
+  }
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || el instanceof HTMLTextAreaElement ||
+             (el instanceof HTMLInputElement && /^(text|search|url|email|)$/.test(el.type)))) {
+    return document.execCommand("insertText", false, text) ? "field" : "none";
+  }
+  return "none";
+}
+
+async function sendToPage(text) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id || !/^https?:/.test(tab.url || "")) return "none";
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: "MAIN",
+      func: insertIntoPage,
+      args: [text],
+    });
+    return res?.result || "none";
+  } catch {
+    return "none"; // no access to this tab (e.g. chrome:// pages, or opened from the context menu)
+  }
+}
+
+let inserting = false;
+
+async function insertAndReset() {
+  if (inserting) return;
+  inserting = true;
+  try {
+    // finish a prediction that is still waiting on the debounce timer
+    if (!$("panel-draw").hidden && strokes.length && predictTimer !== null) {
+      clearTimeout(predictTimer);
+      predictTimer = null;
+      const snapshot = strokes.map((st) => st.slice());
+      await classify(() => renderStrokes(snapshot));
+    }
+    if (!chosen) return;
+    const text = formatLatex(chosen.latex);
+    await copyText(text); // clipboard fallback either way
+    const where = await sendToPage(text);
+    if (!$("panel-draw").hidden) clearPad();
+    else $("result").hidden = true;
+    chosen = null;
+    if (where === "docs") setStatus(`Inserted ${text.trim()} into Google Docs.`, "ok");
+    else if (where === "field") setStatus(`Inserted ${text.trim()}.`, "ok");
+    else setStatus(`Copied ${text.trim()}. Click in your doc and press ⌘V / Ctrl+V.`, "ok");
+  } finally {
+    inserting = false;
+  }
+}
 
 // ------------------------------------------------------------------ images
 

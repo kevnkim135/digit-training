@@ -57,7 +57,7 @@ Then use it in any of three ways:
 - **Paste:** take a screenshot of a symbol, open the popup, switch to **Image** and press ⌘V / Ctrl+V. You can also drop or choose a file.
 - **Right-click an image** on any web page and choose **Convert image to LaTeX**. The first time you do this on a site, Chrome asks for permission to read images from it.
 
-The result, for example `$$ \subseteq $$`, is copied to your clipboard automatically. Paste it into Google Docs with automatic LaTeX conversion turned on. Click another candidate to copy that one instead.
+**Press Enter** in the popup to put the result straight into the Google Doc at your cursor (or into whatever text field is focused) and clear the pad for the next symbol. The result, for example `$$ \subseteq $$`, is also copied to your clipboard automatically. Paste it into Google Docs with automatic LaTeX conversion turned on. Click another candidate to copy that one instead.
 
 To build an expression from several symbols, untick **Wrap in $$ … $$** in the popup. Each symbol is then copied as bare LaTeX followed by a space, for example `\forall `. Paste the pieces one after another, then put `$$` around the whole line yourself. Google Docs turns `$$ … $$` into a centered equation; to keep the raw text instead, turn off **Tools → Preferences → Automatically detect LaTeX**.
 
