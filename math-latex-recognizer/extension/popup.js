@@ -12,6 +12,8 @@ const $ = (id) => document.getElementById(id);
 
 let model = null;
 let autoCopy = true;
+let wrap = true; // wrap in $$ ... $$ (off = bare LaTeX, for building up an expression)
+let chosen = null; // the candidate currently chosen
 let pending = null; // input waiting for the model to finish loading
 
 // ------------------------------------------------------------------ UI helpers
@@ -40,6 +42,18 @@ $("tab-image").addEventListener("click", () => {
 $("autocopy").addEventListener("change", (e) => {
   autoCopy = e.target.checked;
   chrome.storage.sync.set({ autoCopy });
+});
+
+// Bare LaTeX gets a trailing space so consecutive pastes don't merge
+// (e.g. "\\forall" followed by "x" must not become "\\forallx").
+function formatLatex(latex) {
+  return wrap ? `$$ ${latex} $$` : `${latex} `;
+}
+
+$("wrap").addEventListener("change", (e) => {
+  wrap = e.target.checked;
+  chrome.storage.sync.set({ wrap });
+  if (chosen) $("docs").value = formatLatex(chosen.latex);
 });
 
 async function copyText(text) {
@@ -73,10 +87,10 @@ async function classify(makeInput) {
   const candidates = model.topK(x, 5);
   const ms = Math.round(performance.now() - t0);
   render(candidates, x);
-  const docs = `$$ ${candidates[0].latex} $$`;
+  const docs = formatLatex(candidates[0].latex);
   if (autoCopy) {
     await copyText(docs);
-    setStatus(`Copied ${docs}. Paste it into your doc. (${ms} ms)`, "ok");
+    setStatus(`Copied ${docs.trim()}. Paste it into your doc. (${ms} ms)`, "ok");
   } else {
     setStatus(`${ms} ms`);
   }
@@ -120,23 +134,25 @@ function render(candidates, x) {
       document.querySelectorAll(".cand").forEach((el) => el.classList.remove("chosen"));
       li.classList.add("chosen");
       showChoice(c);
-      await copyText(`$$ ${c.latex} $$`);
-      setStatus(`Copied $$ ${c.latex} $$`, "ok");
+      const text = formatLatex(c.latex);
+      await copyText(text);
+      setStatus(`Copied ${text.trim()}`, "ok");
     });
     list.appendChild(li);
   });
 }
 
 function showChoice(c) {
+  chosen = c;
   $("glyph").textContent = c.unicode;
   $("latex").textContent = c.latex;
   $("name").textContent = c.name;
-  $("docs").value = `$$ ${c.latex} $$`;
+  $("docs").value = formatLatex(c.latex);
 }
 
 $("copy").addEventListener("click", async () => {
   await copyText($("docs").value);
-  setStatus("Copied " + $("docs").value, "ok");
+  setStatus("Copied " + $("docs").value.trim(), "ok");
 });
 
 // ------------------------------------------------------------------ drawing
@@ -370,9 +386,11 @@ document.addEventListener("paste", (e) => {
 
 (async () => {
   redraw();
-  const settings = await chrome.storage.sync.get({ autoCopy: true });
+  const settings = await chrome.storage.sync.get({ autoCopy: true, wrap: true });
   autoCopy = Boolean(settings.autoCopy);
   $("autocopy").checked = autoCopy;
+  wrap = Boolean(settings.wrap);
+  $("wrap").checked = wrap;
 
   const src = new URLSearchParams(location.search).get("src");
   if (src) loadImageFromUrl(src); // opened from the right-click menu

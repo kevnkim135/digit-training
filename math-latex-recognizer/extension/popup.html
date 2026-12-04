@@ -56,7 +56,10 @@
   <div id="status" class="status"></div>
 
   <footer>
-    <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
+    <div class="options">
+      <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
+      <label title="Turn off to copy bare LaTeX (e.g. \subseteq) so you can join several symbols into one expression"><input id="wrap" type="checkbox" checked> Wrap in $$ … $$</label>
+    </div>
     <span id="model-info" class="muted"></span>
   </footer>
 

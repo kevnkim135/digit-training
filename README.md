@@ -59,6 +59,8 @@ Then use it in any of three ways:
 
 The result, for example `$$ \subseteq $$`, is copied to your clipboard automatically. Paste it into Google Docs with automatic LaTeX conversion turned on. Click another candidate to copy that one instead.
 
+To build an expression from several symbols, untick **Wrap in $$ … $$** in the popup. Each symbol is then copied as bare LaTeX followed by a space, for example `\forall `. Paste the pieces one after another, then put `$$` around the whole line yourself. Google Docs turns `$$ … $$` into a centered equation; to keep the raw text instead, turn off **Tools → Preferences → Automatically detect LaTeX**.
+
 ### Web demo and API (optional)
 
 Requires Python 3.11 (TensorFlow, used only for training, does not support 3.14+). The trained model is committed, so you don't need the dataset.
