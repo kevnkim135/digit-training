@@ -12,6 +12,8 @@ const $ = (id) => document.getElementById(id);
 
 let model = null;
 let autoCopy = true;
+let wrap = true; // wrap in $$ ... $$ (off = bare LaTeX, for building up an expression)
+let chosen = null; // the candidate currently chosen
 let pending = null; // input waiting for the model to finish loading
 
 // ------------------------------------------------------------------ UI helpers
@@ -40,6 +42,18 @@ $("tab-image").addEventListener("click", () => {
 $("autocopy").addEventListener("change", (e) => {
   autoCopy = e.target.checked;
   chrome.storage.sync.set({ autoCopy });
+});
+
+// Bare LaTeX gets a trailing space so consecutive pastes don't merge
+// (e.g. "\\forall" followed by "x" must not become "\\forallx").
+function formatLatex(latex) {
+  return wrap ? `$$ ${latex} $$` : `${latex} `;
+}
+
+$("wrap").addEventListener("change", (e) => {
+  wrap = e.target.checked;
+  chrome.storage.sync.set({ wrap });
+  if (chosen) $("docs").value = formatLatex(chosen.latex);
 });
 
 async function copyText(text) {
@@ -73,10 +87,10 @@ async function classify(makeInput) {
   const candidates = model.topK(x, 5);
   const ms = Math.round(performance.now() - t0);
   render(candidates, x);
-  const docs = `$$ ${candidates[0].latex} $$`;
+  const docs = formatLatex(candidates[0].latex);
   if (autoCopy) {
     await copyText(docs);
-    setStatus(`Copied ${docs}. Paste it into your doc. (${ms} ms)`, "ok");
+    setStatus(`Copied ${docs.trim()}. Paste it into your doc. (${ms} ms)`, "ok");
   } else {
     setStatus(`${ms} ms`);
   }
@@ -120,23 +134,25 @@ function render(candidates, x) {
       document.querySelectorAll(".cand").forEach((el) => el.classList.remove("chosen"));
       li.classList.add("chosen");
       showChoice(c);
-      await copyText(`$$ ${c.latex} $$`);
-      setStatus(`Copied $$ ${c.latex} $$`, "ok");
+      const text = formatLatex(c.latex);
+      await copyText(text);
+      setStatus(`Copied ${text.trim()}`, "ok");
     });
     list.appendChild(li);
   });
 }
 
 function showChoice(c) {
+  chosen = c;
   $("glyph").textContent = c.unicode;
   $("latex").textContent = c.latex;
   $("name").textContent = c.name;
-  $("docs").value = `$$ ${c.latex} $$`;
+  $("docs").value = formatLatex(c.latex);
 }
 
 $("copy").addEventListener("click", async () => {
   await copyText($("docs").value);
-  setStatus("Copied " + $("docs").value, "ok");
+  setStatus("Copied " + $("docs").value.trim(), "ok");
 });
 
 // ------------------------------------------------------------------ drawing
@@ -182,7 +198,10 @@ function pointFrom(e) {
 function scheduleClassify(delay) {
   clearTimeout(predictTimer);
   const snapshot = strokes.map((s) => s.slice());
-  predictTimer = setTimeout(() => classify(() => renderStrokes(snapshot)), delay);
+  predictTimer = setTimeout(() => {
+    predictTimer = null;
+    classify(() => renderStrokes(snapshot));
+  }, delay);
 }
 
 canvas.addEventListener("pointerdown", (e) => {
@@ -212,6 +231,7 @@ canvas.addEventListener("pointercancel", endStroke);
 function clearPad() {
   strokes = [];
   current = null;
+  chosen = null;
   clearTimeout(predictTimer);
   redraw();
   $("result").hidden = true;
@@ -229,11 +249,91 @@ $("clear").addEventListener("click", clearPad);
 $("undo").addEventListener("click", undo);
 window.addEventListener("keydown", (e) => {
   const typing = e.target instanceof HTMLInputElement;
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
+    if (e.target instanceof HTMLButtonElement) return; // let Enter activate the focused button
+    e.preventDefault();
+    insertAndReset();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !$("panel-draw").hidden && !typing) {
     e.preventDefault();
     undo();
   }
 });
+
+// ------------------------------------------------------------------ Enter: insert into the page
+
+// Runs inside the active tab (MAIN world). Google Docs draws its text on a canvas
+// and listens for input on a hidden iframe, so we hand it a synthetic paste
+// event there, which Docs handles like a real paste (including LaTeX detection),
+// falling back to typing the text if Docs doesn't take it.
+// On other pages, insert into the focused text field.
+function insertIntoPage(text) {
+  const iframe = document.querySelector("iframe.docs-texteventtarget-iframe");
+  if (iframe) {
+    const doc = iframe.contentDocument;
+    const target = doc && (doc.querySelector("[contenteditable=true]") || doc.body);
+    if (!target) return "none";
+    const win = iframe.contentWindow;
+    const data = new win.DataTransfer();
+    data.setData("text/plain", text);
+    const evt = new win.ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    // Docs calls preventDefault() when it handles a paste; if it ignored ours, type it instead
+    if (!target.dispatchEvent(evt)) return "docs";
+    target.focus();
+    return doc.execCommand("insertText", false, text) ? "docs" : "none";
+  }
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || el instanceof HTMLTextAreaElement ||
+             (el instanceof HTMLInputElement && /^(text|search|url|email|)$/.test(el.type)))) {
+    return document.execCommand("insertText", false, text) ? "field" : "none";
+  }
+  return "none";
+}
+
+async function sendToPage(text) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id || !/^https?:/.test(tab.url || "")) return "none";
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      world: "MAIN",
+      func: insertIntoPage,
+      args: [text],
+    });
+    return res?.result || "none";
+  } catch {
+    return "none"; // no access to this tab (e.g. chrome:// pages, or opened from the context menu)
+  }
+}
+
+let inserting = false;
+
+async function insertAndReset() {
+  if (inserting) return;
+  inserting = true;
+  try {
+    // finish a prediction that is still waiting on the debounce timer
+    if (!$("panel-draw").hidden && strokes.length && predictTimer !== null) {
+      clearTimeout(predictTimer);
+      predictTimer = null;
+      const snapshot = strokes.map((st) => st.slice());
+      await classify(() => renderStrokes(snapshot));
+    }
+    if (!chosen) return;
+    const text = formatLatex(chosen.latex);
+    await copyText(text); // clipboard fallback either way
+    const where = await sendToPage(text);
+    if (!$("panel-draw").hidden) clearPad();
+    else $("result").hidden = true;
+    chosen = null;
+    if (where === "docs") setStatus(`Inserted ${text.trim()} into Google Docs.`, "ok");
+    else if (where === "field") setStatus(`Inserted ${text.trim()}.`, "ok");
+    else setStatus(`Copied ${text.trim()}. Click in your doc and press ⌘V / Ctrl+V.`, "ok");
+  } finally {
+    inserting = false;
+  }
+}
 
 // ------------------------------------------------------------------ images
 
@@ -370,9 +470,11 @@ document.addEventListener("paste", (e) => {
 
 (async () => {
   redraw();
-  const settings = await chrome.storage.sync.get({ autoCopy: true });
+  const settings = await chrome.storage.sync.get({ autoCopy: true, wrap: true });
   autoCopy = Boolean(settings.autoCopy);
   $("autocopy").checked = autoCopy;
+  wrap = Boolean(settings.wrap);
+  $("wrap").checked = wrap;
 
   const src = new URLSearchParams(location.search).get("src");
   if (src) loadImageFromUrl(src); // opened from the right-click menu

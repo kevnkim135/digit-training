@@ -19,6 +19,7 @@
     <div class="row">
       <button id="undo" type="button" title="Undo (Ctrl/⌘+Z)">Undo</button>
       <button id="clear" type="button">Clear</button>
+      <span class="hint muted">Enter ↵ inserts into your doc</span>
     </div>
   </section>
 
@@ -56,7 +57,10 @@
   <div id="status" class="status"></div>
 
   <footer>
-    <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
+    <div class="options">
+      <label><input id="autocopy" type="checkbox" checked> Auto-copy result</label>
+      <label title="Turn off to copy bare LaTeX (e.g. \subseteq) so you can join several symbols into one expression"><input id="wrap" type="checkbox" checked> Wrap in $$ … $$</label>
+    </div>
     <span id="model-info" class="muted"></span>
   </footer>
 
