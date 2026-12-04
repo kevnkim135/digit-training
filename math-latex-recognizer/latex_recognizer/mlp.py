@@ -3,7 +3,7 @@ import random
 import json
 
 
-class DigitNetwork:
+class NeuralNetwork:
     """
     A 3-layer Multi-Layer Perceptron (MLP) from scratch in pure Python
     Input (784) -> Linear 1 -> ReLU (128) -> Linear 2 -> ReLU (128) -> Linear 3 -> Softmax (10)"""
